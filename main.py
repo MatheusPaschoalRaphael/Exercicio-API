@@ -211,12 +211,12 @@ def calculadora_soma(numeros: NumerosCalculadora):
     return {"resultado": numeros.numero1 + numeros.numero2}
 
 
-@app.post("/calculadora/subtracao", response_model=Resultado, tags=["Calculadora"])
+@app.post("/v1/calculadora/subtracao", response_model=Resultado, tags=["Calculadora"])
 def calculadora_subtracao(numeros: NumerosCalculadora):
     return {"resultado": numeros.numero1 - numeros.numero2}
 
 
-@app.post("/calculadora/multiplicacao", response_model=ResultadoMultiplicacao, tags=["Calculadora"])
+@app.post("/v1/calculadora/multiplicacao", response_model=ResultadoMultiplicacao, tags=["Calculadora"])
 def calculadora_multiplicacao(numeros: NumerosCalculadora):
     if numeros.numero1 == 0 or numeros.numero2 == 0:
         return {
@@ -226,7 +226,7 @@ def calculadora_multiplicacao(numeros: NumerosCalculadora):
     return {"resultado": numeros.numero1 * numeros.numero2}
 
 
-@app.post("/calculadora/divisao", response_model=Resultado, tags=["Calculadora"])
+@app.post("/v1/calculadora/divisao", response_model=Resultado, tags=["Calculadora"])
 def calculadora_divisao(numeros: NumerosCalculadora):
     if numeros.numero2 == 0:
         raise HTTPException(
@@ -234,3 +234,93 @@ def calculadora_divisao(numeros: NumerosCalculadora):
             detail="Divisão por zero",
         )
     return {"resultado": numeros.numero1 / numeros.numero2}
+
+# ---------------- Calculadora V2 ----------------
+#
+# Uma calculadora inteira em UM único endpoint: POST /v2/calculadora
+#
+# Como ela funciona:
+#   1. TOKEN: você não precisa fazer nada aqui. O app inteiro já exige o header
+#      "api-token" (veja o "dependencies=[Depends(common_api_token)]" lá em cima,
+#      na criação do app). Por isso o /docs já mostra o campo "api-token" em todas
+#      as rotas, inclusive nesta. Se o token estiver errado, a API responde 401.
+#   2. AÇÃO: você escolhe a operação numa lista (soma, subtração, multiplicação ou
+#      divisão). A lista vem do Enum "AcaoCalculadora" logo abaixo.
+#   3. NÚMEROS: os dois números vão direto na URL (query string), e NÃO num JSON.
+#      Exemplo de chamada:
+#        POST http://127.0.0.1:8000/v2/calculadora?acao=soma&numero1=10&numero2=5
+#
+# Exemplo com curl:
+#   curl -X POST "http://127.0.0.1:8000/v2/calculadora?acao=divisao&numero1=10&numero2=4" \
+#        -H "api-token: 123"
+
+
+# Lista de ações que a calculadora aceita.
+# Herdar de "str" e de "Enum" faz o FastAPI mostrar um menu de opções no /docs.
+# O texto à esquerda é o nome usado no Python, e o texto à direita é o valor
+# que vai na URL (ex.: ?acao=soma).
+# Quer uma operação nova? Acrescente uma linha aqui e um "elif" na função abaixo.
+class AcaoCalculadora(str, Enum):
+    soma = "soma"
+    subtracao = "subtracao"
+    multiplicacao = "multiplicacao"
+    divisao = "divisao"
+
+
+# Formato da resposta: devolve a conta completa, e não só o resultado,
+# para ficar fácil conferir o que foi calculado.
+class ResultadoCalculadoraV2(BaseModel):
+    acao: AcaoCalculadora  # operação que foi feita
+    numero1: float  # primeiro número recebido
+    numero2: float  # segundo número recebido
+    resultado: float  # resultado da conta
+
+
+@app.post(
+    "/v2/calculadora",  # endereço do endpoint
+    response_model=ResultadoCalculadoraV2,  # formato da resposta (classe acima)
+    summary="Calculadora em um único endpoint",
+    description=(
+        "Escolha a ação (soma, subtracao, multiplicacao ou divisao) e informe "
+        "os dois números. Os números vão na URL, sem JSON."
+    ),
+    tags=["Calculadora V2"],  # nome do grupo onde o endpoint aparece no /docs
+    status_code=status.HTTP_200_OK,
+)
+def calculadora_v2(acao: AcaoCalculadora, numero1: float, numero2: float):
+    # Os parâmetros da função viram os campos do endpoint:
+    #   - "acao" é do tipo AcaoCalculadora, então só aceita os valores da lista.
+    #   - "numero1" e "numero2" são float: aceitam inteiros (10) e decimais (2.5).
+    # Como eles NÃO são uma classe BaseModel, o FastAPI os lê da URL
+    # (query string) em vez de esperar um JSON no corpo da requisição.
+    logger.info(f"Calculadora V2: {acao.value} com {numero1} e {numero2}")
+
+    # Escolhe a conta de acordo com a ação recebida.
+    if acao == AcaoCalculadora.soma:
+        resultado = numero1 + numero2
+
+    elif acao == AcaoCalculadora.subtracao:
+        resultado = numero1 - numero2
+
+    elif acao == AcaoCalculadora.multiplicacao:
+        resultado = numero1 * numero2
+
+    elif acao == AcaoCalculadora.divisao:
+        # Não existe divisão por zero. Em vez de deixar o Python dar erro
+        # (o que viraria um erro 500), devolvemos um erro 400 com uma mensagem clara.
+        if numero2 == 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Não é possível dividir por zero",
+            )
+        resultado = numero1 / numero2
+
+    logger.info(f"Calculadora V2: resultado = {resultado}")
+
+    # O dicionário devolvido precisa ter os mesmos campos de ResultadoCalculadoraV2.
+    return {
+        "acao": acao,
+        "numero1": numero1,
+        "numero2": numero2,
+        "resultado": resultado,
+    }
