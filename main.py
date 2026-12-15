@@ -284,7 +284,7 @@ class ResultadoCalculadoraV2(BaseModel):
         "Escolha a ação (soma, subtracao, multiplicacao ou divisao) e informe "
         "os dois números. Os números vão na URL, sem JSON."
     ),
-    tags=["Calculadora V2"],  # nome do grupo onde o endpoint aparece no /docs
+    tags=["Calculadora"],  # nome do grupo onde o endpoint aparece no /docs
     status_code=status.HTTP_200_OK,
 )
 def calculadora_v2(acao: AcaoCalculadora, numero1: float, numero2: float):
@@ -293,7 +293,7 @@ def calculadora_v2(acao: AcaoCalculadora, numero1: float, numero2: float):
     #   - "numero1" e "numero2" são float: aceitam inteiros (10) e decimais (2.5).
     # Como eles NÃO são uma classe BaseModel, o FastAPI os lê da URL
     # (query string) em vez de esperar um JSON no corpo da requisição.
-    logger.info(f"Calculadora V2: {acao.value} com {numero1} e {numero2}")
+    logger.info(f"Calculadora: {acao.value} com {numero1} e {numero2}")
 
     # Escolhe a conta de acordo com a ação recebida.
     if acao == AcaoCalculadora.soma:
@@ -315,7 +315,7 @@ def calculadora_v2(acao: AcaoCalculadora, numero1: float, numero2: float):
             )
         resultado = numero1 / numero2
 
-    logger.info(f"Calculadora V2: resultado = {resultado}")
+    logger.info(f"Calculadora: resultado = {resultado}")
 
     # O dicionário devolvido precisa ter os mesmos campos de ResultadoCalculadoraV2.
     return {
